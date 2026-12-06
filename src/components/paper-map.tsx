@@ -46,7 +46,7 @@ export function PaperMap(){
   }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Unable to load map.');}
   finally{if(active.current===controller){setBusy(false);active.current=null}}
  },[]);
- useEffect(()=>{if(initial.trim().length>=3){void load(initial)}return()=>active.current?.abort();},[initial,load]);
+ useEffect(()=>{const timer=window.setTimeout(()=>{if(initial.trim().length>=3)void load(initial)},0);return()=>{window.clearTimeout(timer);active.current?.abort()}},[initial,load]);
  const expand=async(id:string)=>{
   if(!graph||expanding||expanded.includes(id))return;
   setExpanding(true);setError('');
