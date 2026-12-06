@@ -26,7 +26,6 @@ export function PaperMap(){
  const [busy,setBusy]=useState(false),[expanding,setExpanding]=useState(false);
  const [error,setError]=useState('');
  const [filter,setFilter]=useState(''),[year,setYear]=useState('all');
- const [citationsOnly,setCitationsOnly]=useState(false);
  const [expanded,setExpanded]=useState<string[]>([]);
  const [camera,setCamera]=useState({x:0,y:0,zoom:1});
  const [dragNode,setDragNode]=useState<string|null>(null);

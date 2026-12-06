@@ -6,7 +6,7 @@ export function ThemeToggle(){
   const [theme,setTheme]=useState<Theme>('light');
   useEffect(()=>{
     const current=document.documentElement.dataset.theme;
-    setTheme(current==='dark'?'dark':'light');
+    const timer=window.setTimeout(()=>setTheme(current==='dark'?'dark':'light'),0);\n    return ()=>window.clearTimeout(timer);
   },[]);
   function toggle(){
     const next=theme==='dark'?'light':'dark';
