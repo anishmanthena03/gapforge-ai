@@ -2,7 +2,7 @@
 
 **Find the gaps worth researching.** A Next.js research discovery workspace with a real, server-side [OpenAlex](https://openalex.org/) search integration. Phase 1 is an evidence-first literature explorer, **not** an AI novelty verifier.
 
-## Phase 1 features
+## Phase 2: Citation map\n- Open `/research/map` or select **Map citations** in literature search results.\n- Search OpenAlex for verified `referenced_works` links; expand a paper to retrieve more references.\n- Pan, zoom, click papers and citation arrows, filter by title or year.\n- This is a sampled neighborhood, **not** an exhaustive citation graph or an AI-derived similarity map.\n\n## Phase 1 features
 - Responsive landing page and dashboard
 - Search academic papers using OpenAlex (real metadata only)
 - Filter year range and returned paper count (10–50)
