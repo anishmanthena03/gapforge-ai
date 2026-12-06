@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reconstructAbstract,safeExternalLink,normalizePaper,deduplicatePapers,validateSearch,buildOpenAlexUrl,searchPapers} from './openalex.mjs';
+const paper={id:'https://openalex.org/W123',title:'Reliable Research',publication_year:2025,doi:'https://doi.org/10.1234/test',authorships:[{author:{display_name:'A. Author'}}],abstract_inverted_index:{'Hello':[0],'world':[1]},cited_by_count:7,open_access:{is_oa:true},primary_location:{source:{display_name:'Journal X'},landing_page_url:'https://example.org/article'}};
+test('abstract reconstructed from inverted index',()=>assert.equal(reconstructAbstract({learning:[2],robot:[0],imitation:[1]}),'robot imitation learning'));
+test('abstract handles missing source',()=>assert.equal(reconstructAbstract(null),null));
+test('unsafe links rejected',()=>assert.equal(safeExternalLink('javascript:alert(1)'),null));
+test('metadata normalized without hallucinating absent properties',()=>{const p=normalizePaper(paper);assert.equal(p.title,'Reliable Research');assert.equal(p.authors[0],'A. Author');assert.equal(p.abstract,'Hello world');assert.equal(p.citedByCount,7);assert.equal(p.doi,'https://doi.org/10.1234/test')});
+test('incomplete paper gracefully handles missing metadata',()=>{const p=normalizePaper({id:'https://openalex.org/W4',title:'Missing Fields'});assert.equal(p.year,null);assert.equal(p.abstract,null);assert.deepEqual(p.authors,[])});
+test('invalid papers omitted',()=>assert.equal(normalizePaper({title:'No id'}),null));
+test('duplicate DOIs removed',()=>assert.equal(deduplicatePapers([{id:'one',doi:'https://doi.org/EXAMPLE'}, {id:'two',doi:'https://doi.org/example'}]).length,1));
+test('reject invalid year range',()=>assert.match(validateSearch('machine learning',2026,2020,20),/Ending year/));
+test('reject invalid query and count',()=>{assert.ok(validateSearch('a',null,null,20));assert.ok(validateSearch('valid query',null,null,100))});
+test('URL encodes search input and year filter',()=>{const u=buildOpenAlexUrl({query:'robot & imitation',yearFrom:2020,yearTo:2026,count:10});assert.equal(u.searchParams.get('search'),'robot & imitation');assert.match(u.searchParams.get('filter'),/from_publication_date/)});
+test('search returns verified provider records with mocked fetch',async()=>{const fetchImpl=async()=>({ok:true,json:async()=>({results:[paper,paper],meta:{count:85}})});const r=await searchPapers({query:'robot imitation',fetchImpl});assert.equal(r.papers.length,1);assert.equal(r.total,85)});
+test('rate limiting yields actionable error',async()=>{const fetchImpl=async()=>({ok:false,status:429});await assert.rejects(searchPapers({query:'robot imitation',fetchImpl}),/rate limit/)});
+test('unexpected provider response fails safely',async()=>{const fetchImpl=async()=>({ok:true,json:async()=>({results:undefined})});await assert.rejects(searchPapers({query:'robot imitation',fetchImpl}),/unexpected response/)});

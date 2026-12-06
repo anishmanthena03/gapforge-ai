@@ -1,0 +1,3 @@
+import Link from 'next/link';
+import { ArrowUpRight, Network } from 'lucide-react';
+export function Header(){return <header className="topbar"><Link href="/" className="brand" aria-label="GapForge AI Home"><span className="brand-mark"><Network size={20} strokeWidth={2.4}/></span><span>gapforge<span className="brand-ai">.ai</span></span></Link><nav className="topnav" aria-label="Main navigation"><Link href="/dashboard">Dashboard</Link><Link href="/research/new">Explore research</Link><a href="https://github.com/anishmanthena03/gapforge-ai" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={13}/></a></nav><Link href="/research/new" className="nav-cta">Launch workspace <ArrowUpRight size={15}/></Link></header>}
