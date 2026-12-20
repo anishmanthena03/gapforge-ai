@@ -2,13 +2,29 @@
 
 **Find the gaps worth researching.** A Next.js research discovery workspace with a real, server-side [OpenAlex](https://openalex.org/) search integration. Phase 1 is an evidence-first literature explorer, **not** an AI novelty verifier.
 
-## Phase 2: Citation map\n- Open `/research/map` or select **Map citations** in literature search results.\n- Search OpenAlex for verified `referenced_works` links; expand a paper to retrieve more references.\n- Pan, zoom, click papers and citation arrows, filter by title or year.\n- This is a sampled neighborhood, **not** an exhaustive citation graph or an AI-derived similarity map.\n\n## Phase 1 features
+## Phase 2: Citation map
+- Open `/research/map` or select **Map citations** in literature search results.
+- Search OpenAlex for verified `referenced_works` links; expand a paper to retrieve more references.
+- Pan, zoom, click papers and citation arrows, filter by title or year.
+- This is a sampled neighborhood, **not** an exhaustive citation graph or an AI-derived similarity map.
+
+## Phase 1 features
 - Responsive landing page and dashboard
 - Search academic papers using OpenAlex (real metadata only)
 - Filter year range and returned paper count (10–50)
 - Sort the returned set by publication year or citation count; filter open-access records
 - Publication links, author and venue metadata, citation counts, reconstructed abstracts when available
 - API validation, provider errors, request timeout, deduplication, and unit tests
+
+## Phase 3 · Challenge My Idea
+
+Open /research/challenge from the main navigation. Enter an idea and optionally supply field, hypothesis, methodology and contribution. Expand a study to inspect its record. Copy the report or download Markdown. Clipboard access requires localhost or HTTPS.
+
+POST /api/challenge accepts JSON with idea and optional field, hypothesis, methodology and contribution strings (1000 characters each). Use at least three informative terms for retrieval. The existing OPENALEX_API_KEY setting applies. No model key or additional service is required. Search terms are sent to OpenAlex. Avoid confidential material. Successful searches are cached in server memory for five minutes (128 entries).
+
+The rule-based review searches for direct matches, methods, experiments, negative results, limitations and competing explanations. It ranks up to eight records by idea term coverage, context and abstract availability, merging IDs, DOIs and normalized titles. Verdicts require two completed searches and two abstracts of at least 100 characters. Two matches covering at least 75% of terms indicate substantial overlap. One at 50% indicates partial overlap. Potential novelty requires four usable abstracts, lower coverage and all searches completed. These thresholds are heuristics. Synonyms, ambiguous terms and missing abstracts can change the outcome.
+
+Excerpts are keyword-selected text, not validated claims or full-text analysis. Review suggestions are templates. No model interprets instructions or supplies citations. Check the linked records before relying on any findings.
 
 ## Local setup
 
@@ -43,7 +59,7 @@ npm run build
 
 ## Deployment
 
-Import this repository into Vercel and use the default Next.js settings. Set any required environment variables in the deployment settings; do not expose provider credentials with `NEXT_PUBLIC_`. Deploy only after local build checks pass.
+Static GitHub Pages cannot serve the API routes. Use a Next.js server with Node.js 20.9+ (npm run build followed by npm start) or a managed Next.js host. Import this repository into Vercel and use the default Next.js settings. Set any required environment variables in the deployment settings; do not expose provider credentials with `NEXT_PUBLIC_`. Deploy only after local build checks pass.
 
 ## Research integrity
 
