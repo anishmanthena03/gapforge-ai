@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { searchPapers } from '@/lib/openalex.mjs';
+import { literature } from '@/lib/literature.mjs';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const countRaw = params.get('count');
   const count = countRaw == null ? 20 : /^\d{1,2}$/.test(countRaw) ? Number(countRaw) : NaN;
   try {
-    const data = await searchPapers({query,yearFrom:from,yearTo:to,count,apiKey:process.env.OPENALEX_API_KEY ?? ''});
+    const data = await literature({query,yearFrom:from,yearTo:to,count,apiKey:process.env.OPENALEX_API_KEY ?? ''});
     return NextResponse.json({...data,query},{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Search failed.';

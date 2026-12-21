@@ -71,7 +71,7 @@ export async function searchPapers({query,yearFrom=null,yearTo=null,count=20,api
   if (problem) throw new Error(problem);
   const url = buildOpenAlexUrl({query,yearFrom,yearTo,count,apiKey});
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetchImpl(url, {headers:{Accept:'application/json'},signal:controller.signal,cache:'no-store'});
     if (!response.ok) {

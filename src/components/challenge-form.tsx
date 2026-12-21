@@ -22,7 +22,9 @@ function details(p: Study) {
   };
 }
 function sections(r: Report) {
-  const top = r.ranked.filter((p) => (p.abstract?.length ?? 0) >= 100).slice(0, 3);
+  const top = r.ranked
+    .filter((p) => (p.abstract?.length ?? 0) >= 100)
+    .slice(0, 3);
   return {
     "Strongest Challenges": top.map((p) => ({
       p,
@@ -162,7 +164,7 @@ function Results({ r }: { r: Report }) {
               </span>
             </summary>
             <a href={p.id} target="_blank" rel="noreferrer">
-              Open on OpenAlex ↗
+              Open source record ↗
             </a>
             <Rows items={details(p)} />
           </details>
@@ -188,14 +190,23 @@ export function ChallengeForm() {
     e.preventDefault();
     setError("");
     setReport(undefined);
+    const payload = JSON.stringify(
+      Object.fromEntries(new FormData(e.currentTarget)),
+    );
     setBusy(true);
     try {
       const res = await fetch("/api/challenge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
+        body: payload,
         signal: AbortSignal.timeout(45000),
       });
+      if (!res.headers.get("content-type")?.includes("application/json")) {
+        setError(
+          "Review API unavailable on this host. Open the Next.js server version of GapForge.",
+        );
+        return;
+      }
       const data = await res.json();
       if (res.ok) setReport(data);
       else setError(data.error || "Please retry.");
@@ -237,8 +248,8 @@ export function ChallengeForm() {
           </div>
           <div className="form-actions">
             <small>
-              <ScanSearch size={16} /> Search terms go to OpenAlex. Review uses
-              titles and abstracts only.
+              <ScanSearch size={16} /> Search uses OpenAlex with Crossref as
+              backup. Review uses titles and abstracts only.
             </small>
             <button disabled={busy} className="primary-button">
               Challenge My Idea <ArrowRight size={16} />
@@ -249,8 +260,8 @@ export function ChallengeForm() {
       <div role="status">
         {busy && (
           <p>
-            <progress aria-label="Review in progress" /> Searching OpenAlex and
-            reviewing records…
+            <progress aria-label="Review in progress" /> Searching literature
+            and reviewing records…
           </p>
         )}
       </div>

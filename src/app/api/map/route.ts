@@ -5,8 +5,8 @@ export const dynamic='force-dynamic';
 export async function GET(request:NextRequest) {
   const p=request.nextUrl.searchParams;
   const query=p.get('q')??'';
-  const raw=p.get('count')??'20';
-  const count=/^(10|15|20|25|30)$/.test(raw)?Number(raw):NaN;
+  const raw=p.get('count')??'3';
+  const count=/^(3|10|15|20|25|30)$/.test(raw)?Number(raw):NaN;
   try {
     const data=await searchCitationMap({query,count,apiKey:process.env.OPENALEX_API_KEY??''});
     return NextResponse.json(data,{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});

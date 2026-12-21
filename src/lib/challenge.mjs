@@ -1,4 +1,4 @@
-import { searchPapers } from "./openalex.mjs";
+import { literature } from "./literature.mjs";
 
 const stop = new Set(
   "using use used to for the a an and in across by with from via on of how does do can is are improve improving research idea study better make more something about new my i want test that this it".split(
@@ -48,7 +48,7 @@ const cache = new Map();
 async function lookup(query) {
   const hit = cache.get(query);
   if (hit?.until > Date.now()) return hit.value;
-  const value = await searchPapers({
+  const value = await literature({
     query,
     count: 10,
     apiKey: process.env.OPENALEX_API_KEY,
@@ -58,7 +58,7 @@ async function lookup(query) {
   return value;
 }
 export async function challenge(x, search = lookup) {
-  const vague = terms(x.idea).length < 3;
+  const vague = terms(x.idea).length < 2;
   const plan = vague ? [] : queries(x);
   const papers = [],
     warnings = new Set();
@@ -71,16 +71,18 @@ export async function challenge(x, search = lookup) {
     for (const result of batch) {
       if (result.status === "fulfilled") {
         completed++;
+        if (result.value.provider === "Crossref")
+          warnings.add("Includes Crossref backup results.");
         papers.push(...result.value.papers);
       } else {
         const msg = String(result.reason?.message);
         if (msg.includes("rate limit")) {
-          warnings.add("OpenAlex rate limit reached. Retry later.");
+          warnings.add("Literature service rate limit reached. Retry later.");
           stop = true;
         } else if (msg.includes("rejected")) {
           warnings.add("Check server OpenAlex credentials.");
           stop = true;
-        } else warnings.add("Some OpenAlex searches failed. Retry later.");
+        } else warnings.add("Some literature searches failed. Retry later.");
       }
     }
     if (stop) break;
@@ -113,7 +115,12 @@ export function review(x, papers, completed, total, warnings) {
   const seen = new Set();
   const ranked = papers
     .filter(
-      (p) => /^https:\/\/openalex\.org\/W\d+$/i.test(p.id) && p.title.trim(),
+      (p) =>
+        (/^https:\/\/openalex\.org\/W\d+$/i.test(p.id) ||
+          (p.source === "Crossref" &&
+            p.id === p.doi &&
+            /^https:\/\/doi\.org\/10\.\d{4,9}\/[\w.%/-]+$/i.test(p.id))) &&
+        p.title.trim(),
     )
     .map((p) => {
       const words = new Set(terms(p.title + " " + (p.abstract || "")));
@@ -172,7 +179,7 @@ export function review(x, papers, completed, total, warnings) {
     .filter((p) => {
       const keys = [
         p.id,
-        p.doi,
+        p.doi?.toLowerCase(),
         p.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""),
       ].filter(Boolean);
       const duplicate = keys.some((k) => seen.has(k));
