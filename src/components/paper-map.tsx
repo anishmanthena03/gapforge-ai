@@ -1,4 +1,5 @@
 "use client";
+import { Save, findMap } from "./projects";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -32,25 +33,39 @@ function placement(
   nodes: CitationNode[],
   primaryIds: string[],
 ): Map<string, Position> {
-  const primary = new Set(primaryIds);
   const positions = new Map<string, Position>();
-  const central = nodes.filter((n) => primary.has(n.id));
-  const references = nodes.filter((n) => !primary.has(n.id));
-  for (const group of [central, references]) {
-    group.forEach((node, i) =>
-      positions.set(node.id, {
-        x: references.length === 0 ? WIDTH / 2 : group === central ? 235 : 765,
-        y: (HEIGHT * (i + 1)) / (group.length + 1),
-      }),
-    );
-  }
+  const center = nodes.find((n) => primaryIds.includes(n.id)) || nodes[0];
+  if (center) positions.set(center.id, { x: 500, y: 310 });
+  const others = nodes.filter((n) => n !== center);
+  others.forEach((n, i) => {
+    const a = (2 * Math.PI * i) / others.length - Math.PI / 2;
+    positions.set(n.id, {
+      x: 500 + Math.cos(a) * 341,
+      y: 310 + Math.sin(a) * 211,
+    });
+  });
   return positions;
 }
+function connect(nodes: CitationNode[]): CitationEdge[] {
+  const ids = new Set(nodes.map((n) => n.id));
+  return nodes.flatMap((n) =>
+    [...new Set(n.references)]
+      .filter((id) => ids.has(id) && id !== n.id)
+      .map((target) => ({
+        id: n.id + "->" + target,
+        source: n.id,
+        target,
+        type: "citation" as const,
+        provider: "OpenAlex" as const,
+      })),
+  );
+}
 function shortTitle(title: string) {
-  return title.length > 26 ? title.slice(0, 24).trimEnd() + "…" : title;
+  return title.length > 22 ? title.slice(0, 20).trimEnd() + "…" : title;
 }
 export function PaperMap() {
   const params = useSearchParams();
+  const saved = params.get("saved");
   const initial = params.get("q") ?? "";
   const [query, setQuery] = useState(initial);
   const [graph, setGraph] = useState<ResponseGraph | null>(null);
@@ -61,8 +76,12 @@ export function PaperMap() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState(""),
     [year, setYear] = useState("all");
+  const [picker, setPicker] = useState(false);
+  const [term, setTerm] = useState("");
+  const [choices, setChoices] = useState<CitationNode[]>([]);
+  const [pending, setPending] = useState(false);
   const [history, setHistory] = useState<
-    { graph: ResponseGraph; id: string }[]
+    { graph: ResponseGraph; id: string; coords: Record<string, Position> }[]
   >([]);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
   const [dragNode, setDragNode] = useState<string | null>(null);
@@ -88,6 +107,8 @@ export function PaperMap() {
     setBusy(true);
     setError("");
     setGraph(null);
+    setPicker(false);
+    setChoices([]);
     setSelected(null);
     setSelectedEdge(null);
     setHistory([]);
@@ -97,12 +118,14 @@ export function PaperMap() {
     setCamera({ x: 0, y: 0, zoom: 1 });
     try {
       const res = await fetch(
-        "/api/map?q=" + encodeURIComponent(q.trim()) + "&count=3",
+        "/api/map?q=" + encodeURIComponent(q.trim()) + "&count=10&mode=network",
         { signal: controller.signal },
       );
       const data = await res.json();
       if (!res.ok)
         throw new Error(data.error || "Unable to build citation network.");
+      if (!data.nodes.length)
+        throw Error("No papers found. Try a broader topic.");
       setGraph(data);
       setSelected(data.nodes[0]?.id ?? null);
     } catch (e) {
@@ -117,20 +140,36 @@ export function PaperMap() {
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      if (saved) {
+        try {
+          const snapshot = findMap(saved);
+          if (!snapshot) throw Error();
+          setQuery(snapshot.query);
+          setGraph(snapshot);
+          setCustomPositions(snapshot.positions);
+          setSelected(snapshot.nodes[0]?.id ?? null);
+        } catch {
+          setError("This saved map is unavailable in this browser.");
+        }
+        return;
+      }
       if (initial.trim().length >= 3) void load(initial);
     }, 0);
     return () => {
       window.clearTimeout(timer);
       active.current?.abort();
     };
-  }, [initial, load]);
+  }, [initial, load, saved]);
   const expand = async (id: string) => {
     if (!graph || expanding) return;
     setExpanding(true);
     setError("");
     try {
       const response = await fetch(
-        "/api/map/expand?id=" + encodeURIComponent(id),
+        "/api/map/expand?id=" +
+          encodeURIComponent(id) +
+          "&exclude=" +
+          graph.nodes.map((n) => n.id).join(","),
       );
       const body = await response.json();
       if (!response.ok)
@@ -139,8 +178,7 @@ export function PaperMap() {
         setError("No additional references available for this paper.");
         return;
       }
-      setHistory((prev) => [...prev, { graph, id }]);
-      showGraph({ ...body, query: graph.query, primaryIds: [id] }, id);
+      add(body.nodes, id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to expand references.");
     } finally {
@@ -217,8 +255,9 @@ export function PaperMap() {
     if (!pointer.current) return;
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const dx = ((e.clientX - pointer.current.x) * WIDTH) / rect.width;
-    const dy = ((e.clientY - pointer.current.y) * HEIGHT) / rect.height;
+    const scale = Math.min(rect.width / WIDTH, rect.height / HEIGHT);
+    const dx = (e.clientX - pointer.current.x) / scale;
+    const dy = (e.clientY - pointer.current.y) / scale;
     const { originX, originY } = pointer.current;
     setCamera((c) => ({ ...c, x: originX + dx, y: originY + dy }));
   }
@@ -238,6 +277,85 @@ export function PaperMap() {
         y: (y - camera.y - HEIGHT / 2) / camera.zoom + HEIGHT / 2,
       },
     }));
+  }
+  function checkpoint() {
+    if (graph)
+      setHistory((prev) => [
+        ...prev.slice(-19),
+        {
+          graph,
+          id: selected || graph.nodes[0]?.id || "",
+          coords: Object.fromEntries(positions),
+        },
+      ]);
+  }
+  function add(incoming: CitationNode[], focus?: string) {
+    if (!graph) return;
+    const fresh = incoming.filter((n) => !nodeById.has(n.id));
+    if (!fresh.length) {
+      setError("Those papers are already on your map.");
+      return;
+    }
+    checkpoint();
+    const coords = Object.fromEntries(positions);
+    for (const n of fresh) {
+      const spots = [];
+      for (let y = 100; y <= 540; y += 85)
+        for (let x = 135; x <= 890; x += 90) spots.push({ x, y });
+      const gap = (p: Position) =>
+        Math.min(
+          ...Object.values(coords).map((q) =>
+            Math.hypot((p.x - q.x) / 2, p.y - q.y),
+          ),
+        );
+      coords[n.id] = spots.sort((a, b) => gap(b) - gap(a))[0];
+    }
+    const nodes = [...graph.nodes, ...fresh];
+    showGraph({ ...graph, nodes, edges: connect(nodes) }, focus || fresh[0].id);
+    setCustomPositions(coords);
+    setPicker(false);
+  }
+  function remove(id: string) {
+    if (!graph) return;
+    checkpoint();
+    const nodes = graph.nodes.filter((n) => n.id !== id);
+    const primaryIds = graph.primaryIds.filter((t) => t !== id);
+    setGraph({
+      ...graph,
+      nodes,
+      primaryIds: primaryIds.length
+        ? primaryIds
+        : nodes.slice(0, 1).map((n) => n.id),
+      edges: connect(nodes),
+    });
+    setCustomPositions(
+      Object.fromEntries(nodes.map((n) => [n.id, positions.get(n.id)!])),
+    );
+    setSelected(nodes[0]?.id ?? null);
+    setSelectedEdge(null);
+    setFilter("");
+    setYear("all");
+    setError("");
+    if (!nodes.length) setPicker(true);
+  }
+  async function find(e: React.FormEvent) {
+    e.preventDefault();
+    setPending(true);
+    setError("");
+    setChoices([]);
+    try {
+      const res = await fetch(
+        "/api/map?mode=pick&count=10&q=" + encodeURIComponent(term),
+      );
+      const result = await res.json();
+      if (!res.ok || !result.nodes.length)
+        throw Error(result.error || "No matches. Try another title.");
+      setChoices(result.nodes);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to find papers.");
+    } finally {
+      setPending(false);
+    }
   }
   return (
     <div className="map-page">
@@ -316,6 +434,58 @@ export function PaperMap() {
       )}
       {graph && (
         <>
+          <div className="row map-edit">
+            <button
+              className="primary-button"
+              disabled={expanding}
+              onClick={() => setPicker(!picker)}
+            >
+              {picker ? "Close search" : "+ Add paper"}
+            </button>
+            {!!graph.nodes.length && (
+              <Save
+                map={{ ...graph, positions: Object.fromEntries(positions) }}
+              />
+            )}
+            <span>
+              Drag papers to arrange them. Arrows show verified citations.
+            </span>
+          </div>
+          {picker && (
+            <section className="pick">
+              <form className="row" onSubmit={find}>
+                <input
+                  aria-label="Paper title"
+                  placeholder="Find a paper by title or keywords"
+                  value={term}
+                  required
+                  minLength={3}
+                  maxLength={300}
+                  onChange={(e) => setTerm(e.target.value)}
+                />
+                <button className="secondary-button" disabled={pending}>
+                  {pending ? "Searching…" : "Find papers"}
+                </button>
+              </form>
+              {choices.map((n) => (
+                <div className="row candidate" key={n.id}>
+                  <div>
+                    {n.title}
+                    <small>
+                      {n.year} · {n.authors.slice(0, 2).join(", ")}
+                    </small>
+                  </div>
+                  <button
+                    className="secondary-button"
+                    disabled={expanding || nodeById.has(n.id)}
+                    onClick={() => add([n])}
+                  >
+                    {nodeById.has(n.id) ? "Added" : "Add to map"}
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
           <div className="map-toolbar">
             <div className="map-summary">
               {history.length > 0 && (
@@ -325,10 +495,11 @@ export function PaperMap() {
                   onClick={() => {
                     const last = history[history.length - 1];
                     showGraph(last.graph, last.id);
+                    setCustomPositions(last.coords);
                     setHistory(history.slice(0, -1));
                   }}
                 >
-                  ← Previous map
+                  ↶ Undo edit
                 </button>
               )}
               <span>
@@ -337,7 +508,7 @@ export function PaperMap() {
               <span>
                 <strong>{graph.edges.length}</strong> verified citation links
               </span>
-              <span className="map-sample">Sampled citation neighborhood</span>
+              <span className="map-sample">OpenAlex</span>
             </div>
             <div className="map-filter">
               <label className="map-filter-field">
@@ -438,10 +609,14 @@ export function PaperMap() {
                         x1={a.x}
                         y1={a.y}
                         x2={
-                          b.x - 19 * Math.cos(Math.atan2(b.y - a.y, b.x - a.x))
+                          b.x -
+                          (primary.has(e.target) ? 33 : 24) *
+                            Math.cos(Math.atan2(b.y - a.y, b.x - a.x))
                         }
                         y2={
-                          b.y - 19 * Math.sin(Math.atan2(b.y - a.y, b.x - a.x))
+                          b.y -
+                          (primary.has(e.target) ? 33 : 24) *
+                            Math.sin(Math.atan2(b.y - a.y, b.x - a.x))
                         }
                         markerEnd="url(#citation-arrow)"
                         onClick={() => {
@@ -490,13 +665,20 @@ export function PaperMap() {
                         onPointerUp={() => setDragNode(null)}
                         onPointerCancel={() => setDragNode(null)}
                       >
-                        <circle r={isPrimary ? 18 : 15} />
+                        <circle r={isPrimary ? 29 : 20} />
                         <text
                           textAnchor="middle"
-                          y={-32}
+                          y={-41}
                           className="map-node-label"
                         >
-                          {shortTitle(n.title)}
+                          <tspan className="long-label">
+                            {shortTitle(n.title)}
+                          </tspan>
+                          <tspan className="short-label">
+                            {n.title.length > 14
+                              ? n.title.slice(0, 13) + "…"
+                              : n.title}
+                          </tspan>
                         </text>
                         <title>{n.title}</title>
                       </g>
@@ -524,10 +706,10 @@ export function PaperMap() {
               )}
               <div className="map-legend">
                 <span>
-                  <i className="legend-primary" /> Topic results
+                  <i className="legend-primary" /> Seed paper
                 </span>
                 <span>
-                  <i className="legend-reference" /> Referenced papers
+                  <i className="legend-reference" /> Other papers
                 </span>
                 <span>→ cites</span>
               </div>
@@ -571,6 +753,27 @@ export function PaperMap() {
                   >
                     Open paper in new tab <ArrowUpRight size={15} />
                   </a>
+                  <div className="detail-actions">
+                    <button
+                      disabled={expanding}
+                      className="primary-button"
+                      onClick={() => void expand(activeNode.id)}
+                    >
+                      {expanding ? (
+                        <LoaderCircle size={15} className="spin" />
+                      ) : (
+                        <Plus size={15} />
+                      )}{" "}
+                      Add references
+                    </button>
+                  </div>
+                  <button
+                    disabled={expanding}
+                    className="remove-node"
+                    onClick={() => remove(activeNode.id)}
+                  >
+                    Remove from map
+                  </button>
                   <p className="detail-authors">
                     {activeNode.authors.length
                       ? activeNode.authors.join(", ")
@@ -599,20 +802,6 @@ export function PaperMap() {
                     {activeNode.abstract ??
                       "No abstract available from OpenAlex."}
                   </p>
-                  <div className="detail-actions">
-                    <button
-                      disabled={expanding}
-                      className="primary-button"
-                      onClick={() => void expand(activeNode.id)}
-                    >
-                      {expanding ? (
-                        <LoaderCircle size={15} className="spin" />
-                      ) : (
-                        <Plus size={15} />
-                      )}{" "}
-                      {"Explore references"}
-                    </button>
-                  </div>
                   <p className="detail-caution">
                     The graph contains a limited sample of references. Missing
                     links do not establish that two papers are unrelated.

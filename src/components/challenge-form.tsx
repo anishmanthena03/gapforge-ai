@@ -1,5 +1,6 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { Save } from "./projects";
+import { useState, useRef, useEffect, type FormEvent } from "react";
 import { ArrowRight, Copy, Download, ScanSearch } from "lucide-react";
 import type { challenge } from "@/lib/challenge.mjs";
 type Report = Awaited<ReturnType<typeof challenge>>;
@@ -183,6 +184,11 @@ function Results({ r }: { r: Report }) {
   );
 }
 export function ChallengeForm() {
+  const idea = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (idea.current)
+      idea.current.value = new URLSearchParams(location.search).get("q") || "";
+  }, []);
   const [report, setReport] = useState<Report>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -234,6 +240,7 @@ export function ChallengeForm() {
               minLength={3}
               maxLength={1000}
               name="idea"
+              ref={idea}
               rows={4}
               placeholder="Can persona vectors detect sycophancy across multi-turn LLM conversations?"
             />
@@ -257,6 +264,7 @@ export function ChallengeForm() {
           </div>
         </fieldset>
       </form>
+      <Save question={() => idea.current?.value || ""} />
       <div role="status">
         {busy && (
           <p>

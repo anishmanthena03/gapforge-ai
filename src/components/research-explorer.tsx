@@ -1,4 +1,5 @@
 "use client";
+import { Save } from "./projects";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -182,6 +183,7 @@ export function ResearchExplorer() {
           </button>
         </div>
       </form>
+      <Save question={() => query} />
       {!result && !busy && !error && (
         <div className="starter">
           <div className="starter-symbol">

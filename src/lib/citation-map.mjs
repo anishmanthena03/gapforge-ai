@@ -20,7 +20,13 @@ export function buildCitationGraph(works) {
     const paper = normalizePaper(work);
     if (!id || !paper || sources.has(id)) continue;
     sources.set(id, work);
-    nodes.push({ ...paper, id });
+    nodes.push({
+      ...paper,
+      id,
+      references: Array.isArray(work.referenced_works)
+        ? work.referenced_works.map(workId).filter(Boolean)
+        : [],
+    });
   }
   const edges = [];
   const unique = new Set();
@@ -73,12 +79,13 @@ async function requestJson(url, fetchImpl, signal) {
 }
 async function fetchReferences(
   works,
-  { apiKey, fetchImpl, signal, maxExtra = 10 },
+  { apiKey, fetchImpl, signal, exclude = [], maxExtra = 10 },
 ) {
   const existing = new Set(works.map((w) => workId(w?.id)).filter(Boolean));
+  for (const id of exclude) existing.add(workId(id));
   const wanted = [];
   // Cap lookups to limit cost and API load. The citation neighborhood is a sample, not exhaustive.
-  for (let index = 0; index < 12; index++) {
+  for (let index = 0; index < 12 + exclude.length; index++) {
     for (const work of works.slice(0, 5)) {
       if (!Array.isArray(work?.referenced_works)) continue;
       const raw = work.referenced_works[index];
@@ -101,6 +108,7 @@ async function fetchReferences(
 export async function searchCitationMap({
   query,
   count = 3,
+  mode = "sample",
   apiKey = "",
   fetchImpl = fetch,
 }) {
@@ -119,13 +127,22 @@ export async function searchCitationMap({
     const data = await requestJson(url, fetchImpl, controller.signal);
     if (!Array.isArray(data?.results))
       throw new Error("OpenAlex returned unexpected search data.");
-    const primary = data.results.filter((w) => workId(w?.id) && w?.title);
-    const additions = await fetchReferences(primary, {
-      apiKey,
-      fetchImpl,
-      signal: controller.signal,
-      maxExtra: 3,
-    });
+    const results = data.results.filter((w) => workId(w?.id) && w?.title);
+    const primary =
+      mode === "network"
+        ? [
+            results.find((w) => w.referenced_works?.length >= 3) || results[0],
+          ].filter(Boolean)
+        : results;
+    const additions =
+      mode === "pick"
+        ? []
+        : await fetchReferences(primary, {
+            apiKey,
+            fetchImpl,
+            signal: controller.signal,
+            maxExtra: mode === "network" ? 5 : 3,
+          });
     return {
       ...buildCitationGraph([...primary, ...additions]),
       query,
@@ -143,6 +160,7 @@ export async function searchCitationMap({
 
 export async function expandCitationMap({
   id,
+  exclude = [],
   apiKey = "",
   fetchImpl = fetch,
 }) {
@@ -163,6 +181,7 @@ export async function expandCitationMap({
       fetchImpl,
       signal: controller.signal,
       maxExtra: 3,
+      exclude,
     });
     return {
       ...buildCitationGraph([work, ...additions]),

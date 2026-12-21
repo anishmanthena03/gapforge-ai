@@ -4,7 +4,7 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export async function GET(request:NextRequest){
   try{
-    const data=await expandCitationMap({id:request.nextUrl.searchParams.get('id')??'',apiKey:process.env.OPENALEX_API_KEY??''});
+    const data=await expandCitationMap({exclude:(request.nextUrl.searchParams.get('exclude')??'').split(',').slice(0,200),id:request.nextUrl.searchParams.get('id')??'',apiKey:process.env.OPENALEX_API_KEY??''});
     return NextResponse.json(data,{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   }catch(error){
     const message=error instanceof Error?error.message:'Unable to expand citations.';

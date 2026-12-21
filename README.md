@@ -20,11 +20,17 @@
 
 Open /research/challenge from the main navigation. Enter an idea and optionally supply field, hypothesis, methodology and contribution. Expand a study to inspect its record. Copy the report or download Markdown. Clipboard access requires localhost or HTTPS.
 
-POST /api/challenge accepts JSON with idea and optional field, hypothesis, methodology and contribution strings (1000 characters each). Use at least two informative terms for retrieval. The existing OPENALEX_API_KEY setting applies. No model key or additional service is required. Search and challenge send terms to OpenAlex, then Crossref if a query fails or has no records. Crossref supplies DOI links and abstracts where available. Maps require OpenAlex. Select Open paper to launch a new tab. Maps start with three topic results and up to three references. Explore references switches to a focused view with a return button. Avoid confidential material. Successful searches are cached in server memory for five minutes (128 entries).
+POST /api/challenge accepts JSON with idea and optional field, hypothesis, methodology and contribution strings (1000 characters each). Use at least two informative terms for retrieval. The existing OPENALEX_API_KEY setting applies. No model key or additional service is required. Search and challenge send terms to OpenAlex, then Crossref if a query fails or has no records. Crossref supplies DOI links and abstracts where available. Maps require OpenAlex. Select Open paper to launch a new tab. Maps start with a seed paper and up to five references. Add references retrieves up to three additional papers at a time. Avoid confidential material. Successful searches are cached in server memory for five minutes (128 entries).
 
 The rule-based review searches for direct matches, methods, experiments, negative results, limitations and competing explanations. It ranks up to eight records by idea term coverage, context and abstract availability, merging IDs, DOIs and normalized titles. Verdicts require two completed searches and two abstracts of at least 100 characters. Two matches covering at least 75% of terms indicate substantial overlap. One at 50% indicates partial overlap. Potential novelty requires four usable abstracts, lower coverage and all searches completed. These thresholds are heuristics. Synonyms, ambiguous terms and missing abstracts can change the outcome.
 
 Excerpts are keyword-selected text, not validated claims or full-text analysis. Review suggestions are templates. No model interprets instructions or supplies citations. Check the linked records before relying on any findings.
+
+## Project folders and map editing
+
+Use Projects to create folders. Save questions in Explore literature or Challenge My Idea. In Paper map, choose Add paper to search for a specific publication, drag nodes to arrange them and select one to remove it or expand its references. Disconnected papers have no recorded citation in the retrieved sample. Undo edit restores the previous network. Save map creates a new snapshot with the current positions.
+
+Projects live in localStorage on the current browser and origin. Clearing site data removes them. Share folder previews an email or clipboard summary for LinkedIn and other apps. Download folder exports a standalone HTML snapshot with map layouts and paper links. For large folders attach the file manually. Recipients get a read-only copy. Review the contents before sharing.
 
 ## Local setup
 

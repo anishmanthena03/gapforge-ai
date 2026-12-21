@@ -8,7 +8,7 @@ export async function GET(request:NextRequest) {
   const raw=p.get('count')??'3';
   const count=/^(3|10|15|20|25|30)$/.test(raw)?Number(raw):NaN;
   try {
-    const data=await searchCitationMap({query,count,apiKey:process.env.OPENALEX_API_KEY??''});
+    const data=await searchCitationMap({query,count,mode:p.get('mode')??'sample',apiKey:process.env.OPENALEX_API_KEY??''});
     return NextResponse.json(data,{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   }catch(error){
     const message=error instanceof Error?error.message:'Unable to load citation map.';
