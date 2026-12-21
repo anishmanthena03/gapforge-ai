@@ -1,6 +1,8 @@
 "use client";
+import { PaperTray } from "./paper-tray";
+import { type Note, bend, paperLink, samePair } from "@/lib/connections";
 import { Save, findMap } from "./projects";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -22,6 +24,7 @@ import type {
   CitationNode,
 } from "@/lib/citation-map.mjs";
 type ResponseGraph = CitationGraph & {
+  notes?: Note[];
   query: string;
   primaryIds: string[];
   sampled: boolean;
@@ -65,6 +68,62 @@ function shortTitle(title: string) {
 }
 export function PaperMap() {
   const params = useSearchParams();
+  const tray = params.get("tray");
+  const [from, setFrom] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Note | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  function blank() {
+    setGraph({
+      nodes: [],
+      edges: [],
+      primaryIds: [],
+      sampled: false,
+      query: "My paper map",
+    });
+    setSelected(null);
+    setSelectedEdge(null);
+    setHistory([]);
+    setCustomPositions({});
+    setPicker(true);
+    setFrom(null);
+    setError("");
+    setFilter("");
+    setYear("all");
+  }
+  function edit(note: Note) {
+    setFrom(null);
+    setDraft(graph?.notes?.find((x) => samePair(x, note)) || note);
+    dialog.current?.showModal();
+  }
+  function choose(id: string) {
+    if (from !== null) {
+      if (!from) {
+        setFrom(id);
+        setSelected(id);
+        setSelectedEdge(null);
+        return;
+      }
+      if (id === from) return;
+      edit({ source: from, target: id, label: "" });
+      return;
+    }
+    setSelected(id);
+    setSelectedEdge(null);
+  }
+  function updateNote(remove = false) {
+    if (!draft || !graph) return;
+    checkpoint();
+    const notes = (graph.notes || []).filter((n) => !samePair(n, draft));
+    setGraph({
+      ...graph,
+      notes: remove
+        ? notes
+        : [...notes, { ...draft, label: draft.label.trim() }],
+    });
+    dialog.current?.close();
+    setDraft(null);
+  }
+
   const saved = params.get("saved");
   const initial = params.get("q") ?? "";
   const [query, setQuery] = useState(initial);
@@ -107,6 +166,7 @@ export function PaperMap() {
     setBusy(true);
     setError("");
     setGraph(null);
+    setFrom(null);
     setPicker(false);
     setChoices([]);
     setSelected(null);
@@ -140,6 +200,10 @@ export function PaperMap() {
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      if (tray === "1" && !saved && !initial) {
+        blank();
+        return;
+      }
       if (saved) {
         try {
           const snapshot = findMap(saved);
@@ -159,7 +223,7 @@ export function PaperMap() {
       window.clearTimeout(timer);
       active.current?.abort();
     };
-  }, [initial, load, saved]);
+  }, [initial, load, saved, tray]);
   const expand = async (id: string) => {
     if (!graph || expanding) return;
     setExpanding(true);
@@ -187,6 +251,7 @@ export function PaperMap() {
   };
   function showGraph(next: ResponseGraph, id: string) {
     setGraph(next);
+    setFrom(null);
     setSelected(id);
     setSelectedEdge(null);
     setCustomPositions({});
@@ -195,18 +260,14 @@ export function PaperMap() {
     setYear("all");
     setError("");
   }
-  const basePositions = useMemo(
-    () =>
-      graph
-        ? placement(graph.nodes, graph.primaryIds)
-        : new Map<string, Position>(),
-    [graph],
-  );
-  const positions = useMemo(
-    () => new Map([...basePositions, ...Object.entries(customPositions)]),
-    [basePositions, customPositions],
-  );
-  const filtered = useMemo(() => {
+  const basePositions = graph
+    ? placement(graph.nodes, graph.primaryIds)
+    : new Map<string, Position>();
+  const positions = new Map([
+    ...basePositions,
+    ...Object.entries(customPositions),
+  ]);
+  const filtered = (() => {
     if (!graph)
       return { nodes: [] as CitationNode[], edges: [] as CitationEdge[] };
     const text = filter.toLowerCase().trim();
@@ -221,18 +282,14 @@ export function PaperMap() {
       (e) => ids.has(e.source) && ids.has(e.target),
     );
     return { nodes, edges };
-  }, [graph, filter, year]);
-  const years = useMemo(
-    () =>
-      [
-        ...new Set(
-          (graph?.nodes ?? [])
-            .map((n) => n.year)
-            .filter((n): n is number => typeof n === "number"),
-        ),
-      ].sort((a, b) => b - a),
-    [graph],
-  );
+  })();
+  const years = [
+    ...new Set(
+      (graph?.nodes ?? [])
+        .map((n) => n.year)
+        .filter((n): n is number => typeof n === "number"),
+    ),
+  ].sort((a, b) => b - a);
   const primary = new Set(graph?.primaryIds ?? []);
   const activeNode = graph?.nodes.find((n) => n.id === selected);
   const nodeById = new Map(graph?.nodes.map((n) => [n.id, n]) ?? []);
@@ -291,7 +348,11 @@ export function PaperMap() {
   }
   function add(incoming: CitationNode[], focus?: string) {
     if (!graph) return;
-    const fresh = incoming.filter((n) => !nodeById.has(n.id));
+    const fresh = incoming.filter(
+      (n) =>
+        !nodeById.has(n.id) &&
+        !graph.nodes.some((p) => paperLink(n) && paperLink(n) === paperLink(p)),
+    );
     if (!fresh.length) {
       setError("Those papers are already on your map.");
       return;
@@ -308,21 +369,42 @@ export function PaperMap() {
             Math.hypot((p.x - q.x) / 2, p.y - q.y),
           ),
         );
-      coords[n.id] = spots.sort((a, b) => gap(b) - gap(a))[0];
+      coords[n.id] = !Object.keys(coords).length
+        ? { x: 500, y: 310 }
+        : spots.sort((a, b) => gap(b) - gap(a))[0];
     }
     const nodes = [...graph.nodes, ...fresh];
-    showGraph({ ...graph, nodes, edges: connect(nodes) }, focus || fresh[0].id);
+    if (
+      nodes.length === 2 &&
+      graph.nodes.length === 1 &&
+      coords[nodes[0].id].x === 500 &&
+      coords[nodes[0].id].y === 310
+    ) {
+      coords[nodes[0].id] = { x: 235, y: 310 };
+      coords[nodes[1].id] = { x: 765, y: 310 };
+    }
+    showGraph(
+      {
+        ...graph,
+        primaryIds: graph.primaryIds.length ? graph.primaryIds : [nodes[0].id],
+        nodes,
+        edges: connect(nodes),
+      },
+      focus || fresh[0].id,
+    );
     setCustomPositions(coords);
     setPicker(false);
   }
   function remove(id: string) {
     if (!graph) return;
     checkpoint();
+    setFrom(null);
     const nodes = graph.nodes.filter((n) => n.id !== id);
     const primaryIds = graph.primaryIds.filter((t) => t !== id);
     setGraph({
       ...graph,
       nodes,
+      notes: graph.notes?.filter((n) => n.source !== id && n.target !== id),
       primaryIds: primaryIds.length
         ? primaryIds
         : nodes.slice(0, 1).map((n) => n.id),
@@ -405,6 +487,9 @@ export function PaperMap() {
         <div className="map-empty">
           <GitBranch size={34} />
           <h2>Explore how publications are connected</h2>
+          <button className="primary-button" onClick={blank}>
+            Start with your own papers
+          </button>
           <p>
             Search a topic to see verified citation links between relevant
             papers. Select a paper to open it in a new tab or explore up to
@@ -438,9 +523,22 @@ export function PaperMap() {
             <button
               className="primary-button"
               disabled={expanding}
-              onClick={() => setPicker(!picker)}
+              onClick={() => {
+                setFrom(null);
+                setPicker(!picker);
+              }}
             >
               {picker ? "Close search" : "+ Add paper"}
+            </button>
+            <button
+              className="secondary-button"
+              disabled={expanding || graph.nodes.length < 2}
+              onClick={() => {
+                setPicker(false);
+                setFrom(from === null ? "" : null);
+              }}
+            >
+              {from === null ? "Connect papers" : "Cancel connection"}
             </button>
             {!!graph.nodes.length && (
               <Save
@@ -448,11 +546,16 @@ export function PaperMap() {
               />
             )}
             <span>
-              Drag papers to arrange them. Arrows show verified citations.
+              {from === null
+                ? "Drag to arrange. Select a dashed line to edit your connection."
+                : from
+                  ? "Select a different paper to finish the line."
+                  : "Select the first paper."}
             </span>
           </div>
           {picker && (
             <section className="pick">
+              <PaperTray add={add} nodes={graph.nodes} disabled={expanding} />
               <form className="row" onSubmit={find}>
                 <input
                   aria-label="Paper title"
@@ -486,6 +589,62 @@ export function PaperMap() {
               ))}
             </section>
           )}
+          <dialog
+            ref={dialog}
+            aria-label="Your connection"
+            onClose={() => setDraft(null)}
+          >
+            {draft && (
+              <form
+                className="project-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateNote();
+                }}
+              >
+                <h2>Your connection</h2>
+                <p>
+                  {nodeById.get(draft.source)?.title} ↔{" "}
+                  {nodeById.get(draft.target)?.title}
+                </p>
+                <label>
+                  Line label
+                  <input
+                    autoFocus
+                    value={draft.label}
+                    placeholder="e.g. Uses the same dataset"
+                    maxLength={80}
+                    onChange={(e) =>
+                      setDraft({ ...draft, label: e.target.value })
+                    }
+                  />
+                </label>
+                <small>
+                  This note belongs to your map. Verified citations are shown
+                  separately.
+                </small>
+                <div className="row">
+                  <button className="primary-button">Save connection</button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => dialog.current?.close()}
+                  >
+                    Cancel
+                  </button>
+                  {graph.notes?.some((n) => samePair(n, draft)) && (
+                    <button
+                      className="remove-node"
+                      type="button"
+                      onClick={() => updateNote(true)}
+                    >
+                      Delete connection
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </dialog>
           <div className="map-toolbar">
             <div className="map-summary">
               {history.length > 0 && (
@@ -536,7 +695,7 @@ export function PaperMap() {
           </div>
           <div className="map-layout">
             <section
-              className="map-panel"
+              className={from !== null ? "map-panel connecting" : "map-panel"}
               aria-label="Interactive citation map"
             >
               <div className="map-canvas-controls">
@@ -571,6 +730,11 @@ export function PaperMap() {
                   <Focus size={17} />
                 </button>
               </div>
+              {from !== null && (
+                <span role="status" className="connect-hint">
+                  {from ? "Select the second paper" : "Select the first paper"}
+                </span>
+              )}
               <svg
                 ref={svgRef}
                 className="map-svg"
@@ -631,6 +795,55 @@ export function PaperMap() {
                       </line>
                     );
                   })}
+                  {graph.notes?.map((note) => {
+                    if (
+                      !filtered.nodes.some((n) => n.id === note.source) ||
+                      !filtered.nodes.some((n) => n.id === note.target)
+                    )
+                      return null;
+                    const { path, x, y } = bend(
+                      positions.get(note.source)!,
+                      positions.get(note.target)!,
+                    );
+                    const lines =
+                      note.label.match(/.{1,24}(?:\s|$)|.{1,24}/gu) || [];
+                    return (
+                      <g
+                        className="my-line"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={"Edit connection " + note.label}
+                        key={note.source + "-" + note.target}
+                        onClick={() => edit(note)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            edit(note);
+                          }
+                        }}
+                      >
+                        <path
+                          d={path}
+                          fill="none"
+                          stroke="transparent"
+                          strokeWidth="22"
+                        />
+                        <path className="relation" d={path} />
+                        <text textAnchor="middle" x={x} y={y - 9}>
+                          {lines.map((line, i) => (
+                            <tspan
+                              key={i}
+                              x={x}
+                              y={y - 9 - (lines.length - i - 1) * 27}
+                            >
+                              {line}
+                            </tspan>
+                          ))}
+                        </text>
+                        <title>{note.label || "Edit connection"}</title>
+                      </g>
+                    );
+                  })}
                   {filtered.nodes.map((n) => {
                     const p = positions.get(n.id);
                     if (!p) return null;
@@ -644,14 +857,12 @@ export function PaperMap() {
                         tabIndex={0}
                         aria-label={`Select paper: ${n.title}`}
                         onClick={() => {
-                          setSelected(n.id);
-                          setSelectedEdge(null);
+                          choose(n.id);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            setSelected(n.id);
-                            setSelectedEdge(null);
+                            choose(n.id);
                           }
                         }}
                         onPointerDown={(e) => {
@@ -688,15 +899,15 @@ export function PaperMap() {
               </svg>
               {filtered.nodes.length === 0 && (
                 <div className="map-no-matches">
-                  No papers match these filters.
+                  {graph.nodes.length
+                    ? "No papers match these filters."
+                    : "Add your first paper above."}
                 </div>
               )}
               {activeNode && filtered.nodes.includes(activeNode) && (
                 <a
                   className="map-open primary-button"
-                  href={
-                    activeNode.url || "https://openalex.org/" + activeNode.id
-                  }
+                  href={paperLink(activeNode)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title={activeNode.title}
@@ -712,6 +923,7 @@ export function PaperMap() {
                   <i className="legend-reference" /> Other papers
                 </span>
                 <span>→ cites</span>
+                <span className="note-key">┄ Your connection</span>
               </div>
             </section>
             <aside className="map-detail">
@@ -741,32 +953,34 @@ export function PaperMap() {
                 </>
               ) : activeNode ? (
                 <>
-                  <div className="detail-heading">PUBLICATION DETAILS</div>
+                  <div className="detail-heading">
+                    {activeNode.source} · Publication details
+                  </div>
                   <h3>{activeNode.title}</h3>
                   <a
                     className="text-button"
-                    href={
-                      activeNode.url || "https://openalex.org/" + activeNode.id
-                    }
+                    href={paperLink(activeNode)}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
                     Open paper in new tab <ArrowUpRight size={15} />
                   </a>
-                  <div className="detail-actions">
-                    <button
-                      disabled={expanding}
-                      className="primary-button"
-                      onClick={() => void expand(activeNode.id)}
-                    >
-                      {expanding ? (
-                        <LoaderCircle size={15} className="spin" />
-                      ) : (
-                        <Plus size={15} />
-                      )}{" "}
-                      Add references
-                    </button>
-                  </div>
+                  {/^W\d+$/.test(activeNode.id) && (
+                    <div className="detail-actions">
+                      <button
+                        disabled={expanding}
+                        className="primary-button"
+                        onClick={() => void expand(activeNode.id)}
+                      >
+                        {expanding ? (
+                          <LoaderCircle size={15} className="spin" />
+                        ) : (
+                          <Plus size={15} />
+                        )}{" "}
+                        Add references
+                      </button>
+                    </div>
+                  )}
                   <button
                     disabled={expanding}
                     className="remove-node"
@@ -794,13 +1008,18 @@ export function PaperMap() {
                     </div>
                     <div>
                       <dt>Connections in map</dt>
-                      <dd>{connections}</dd>
+                      <dd>
+                        {connections +
+                          (graph.notes || []).filter(
+                            (n) =>
+                              n.source === selected || n.target === selected,
+                          ).length}
+                      </dd>
                     </div>
                   </dl>
                   <h4>Abstract</h4>
                   <p className="detail-abstract">
-                    {activeNode.abstract ??
-                      "No abstract available from OpenAlex."}
+                    {activeNode.abstract ?? "No abstract available."}
                   </p>
                   <p className="detail-caution">
                     The graph contains a limited sample of references. Missing

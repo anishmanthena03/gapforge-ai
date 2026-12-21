@@ -32,6 +32,12 @@ Use Projects to create folders. Save questions in Explore literature or Challeng
 
 Projects live in localStorage on the current browser and origin. Clearing site data removes them. Share folder previews an email or clipboard summary for LinkedIn and other apps. Download folder exports a standalone HTML snapshot with map layouts and paper links. For large folders attach the file manually. Recipients get a read-only copy. Review the contents before sharing.
 
+### Bring your own papers and add connections
+
+Choose Save for map in literature results. In Paper map, start with your own papers or choose Add paper on an existing map. The paper tray is stored in this browser. To add external work, provide its title and an HTTP(S) link or DOI. These records are user supplied. Citation expansion requires an OpenAlex work ID.
+
+Choose Connect papers and select two papers. A dashed copper line represents a researcher observation. Select it to edit its optional label or remove it. Solid arrows remain provider citations. Save map to keep the updated layout and notes in a project. Folder summaries and HTML downloads include your notes and external URLs.
+
 ## Local setup
 
 Install Node.js 20.9 or newer.

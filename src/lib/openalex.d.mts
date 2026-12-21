@@ -1,5 +1,5 @@
 export interface Paper {
- id: string; title: string; authors: string[]; year: number | null; venue: string | null;
+ id: string; references?:string[]; title: string; authors: string[]; year: number | null; venue: string | null;
  abstract: string | null; doi: string | null; url: string | null; openAccessUrl: string | null;
  citedByCount: number | null; isOpenAccess: boolean; type: string | null; source: string;
 }

@@ -13,8 +13,10 @@ import {
   Copy,
   X,
 } from "lucide-react";
+import { type Note, bend, paperLink } from "@/lib/connections";
 import type { CitationGraph } from "@/lib/citation-map.mjs";
 export type Snapshot = CitationGraph & {
+  notes?: Note[];
   query: string;
   primaryIds: string[];
   sampled: boolean;
@@ -162,8 +164,16 @@ function summary(p: Project) {
             i.name,
             i.map.query,
             ...i.map.nodes.map(
-              (n, j) =>
-                j + 1 + ". " + n.title + " https://openalex.org/" + n.id,
+              (n, j) => j + 1 + ". " + n.title + " " + paperLink(n),
+            ),
+            ...(i.map.notes || []).map(
+              (e) =>
+                "Researcher note · " +
+                [e.source, e.target]
+                  .map((id) => i.map!.nodes.findIndex((n) => n.id === id) + 1)
+                  .join(" ↔ ") +
+                " " +
+                e.label,
             ),
             ...i.map.edges.map((e) =>
               [e.source, e.target]
@@ -219,6 +229,25 @@ function snapshot(p: Project) {
               );
             })
             .join("") +
+          (m.notes || [])
+            .map((note) => {
+              const { path, x, y } = bend(
+                m.positions[note.source],
+                m.positions[note.target],
+              );
+              return (
+                '<path fill="none" stroke="#a05316" stroke-width="3" stroke-dasharray="9 5" d="' +
+                path +
+                '"/><text text-anchor="middle" x="' +
+                x +
+                '" y="' +
+                (y - 8) +
+                '">' +
+                escapeText(note.label) +
+                "</text>"
+              );
+            })
+            .join("") +
           m.nodes
             .map(
               (n, j) =>
@@ -238,8 +267,8 @@ function snapshot(p: Project) {
                 .filter((e) => e.source === n.id)
                 .map((e) => m.nodes.findIndex((t) => t.id === e.target) + 1);
               return (
-                '<li><a href="https://openalex.org/' +
-                encodeURIComponent(n.id) +
+                '<li><a href="' +
+                escapeText(paperLink(n)).replaceAll('"', "&quot;") +
                 '">' +
                 escapeText(n.title) +
                 "</a>" +
@@ -248,7 +277,19 @@ function snapshot(p: Project) {
               );
             })
             .join("") +
-          "</ol>"
+          "</ol>" +
+          (m.notes || [])
+            .map(
+              (note) =>
+                "<p>Researcher note · " +
+                [note.source, note.target]
+                  .map((id) => m.nodes.findIndex((n) => n.id === id) + 1)
+                  .join(" ↔ ") +
+                " " +
+                escapeText(note.label) +
+                "</p>",
+            )
+            .join("")
         );
       })
       .join("") +

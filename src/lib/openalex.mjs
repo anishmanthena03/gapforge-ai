@@ -24,6 +24,9 @@ export function normalizePaper(work) {
   const doi = safeExternalLink(work.doi);
   const openAlexUrl = safeExternalLink(work.id);
   return {
+    references: Array.isArray(work.referenced_works) ? work.referenced_works
+      .filter(id => typeof id === 'string' && /^(?:https:\/\/openalex\.org\/)?W[1-9]\d*$/.test(id))
+      .map(id => id.replace('https://openalex.org/', '')) : [],
     id: String(work.id), title: String(work.title).trim(), authors,
     year: Number.isInteger(work.publication_year) ? work.publication_year : null,
     venue: work.primary_location?.source?.display_name || null,

@@ -1,0 +1,250 @@
+:root {
+  --bg: #f7f8f7;
+  --surface-alt: #eef3f4;
+  --surface-hover: #e9f1f3;
+  --text: #142d42;
+  --line: #dce4e7;
+  --line-strong: #c0cfd6;
+  --primary: #174e69;
+  --primary-hover: #10384e;
+  --accent: #e0eef3;
+  --accent-text: #124765;
+  --link: #165778;
+  --sea: #08695f;
+  --muted: #496073;
+  --subtle: #596f7c;
+  --shadow: 0 5px 20px #142d4208;
+  --copper: #a74915;
+}
+:root[data-theme="dark"] {
+  --bg: #0e1a24;
+  --surface: #152634;
+  --surface-alt: #1c3241;
+  --surface-hover: #243c4c;
+  --line: #2a4050;
+  --line-strong: #425e71;
+  --primary: #a2d3e9;
+  --primary-hover: #c3e4ef;
+  --primary-text: #0a283b;
+  --link: #a6d8eb;
+  --accent: #1c394c;
+  --accent-text: #cbe8f3;
+  --sea: #7ed2c3;
+  --text: #ecf3f6;
+  --muted: #b5c9d6;
+  --subtle: #a1b6c4;
+  --copper: #ffbb85;
+}
+body {
+  font-family: "Source Sans 3 Variable", sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.hero h1,
+.hero h1 em,
+.workspace-title h1,
+.section-head h2,
+.bottom-cta h2,
+.example-section h2,
+.map-detail h3,
+.verdict strong,
+.shelf h2,
+.project-form h2,
+.starter h2,
+.map-empty h2 {
+  font-family: "Source Serif 4 Variable", Georgia, serif;
+  font-weight: 580;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.hero h1 {
+  font-size: clamp(35px, 4.45vw, 64px);
+  line-height: 1.13;
+}
+.hero h1 em {
+  font-weight: 480;
+  color: var(--sea);
+}
+.hero-description {
+  font-size: 19px;
+}
+.hero-map {
+  background: radial-gradient(circle at 50% 42%, #21465b, #10293b);
+  box-shadow: 0 14px 36px #172f441c;
+  border-radius: 18px;
+}
+.brand-mark {
+  background: #143d55;
+}
+.brand {
+  font-size: 22px;
+}
+.primary-button,
+.secondary-button,
+.nav-cta,
+.theme-toggle {
+  border-radius: 7px;
+}
+.topnav a,
+.nav-cta,
+.feature-card p,
+.dashboard-card p,
+.paper-authors,
+.abstract,
+.map-detail p,
+.workspace-title p,
+.challenge label,
+.challenge dt,
+.challenge small,
+.section-head p:not(.eyebrow) {
+  font-size: 15px;
+}
+.paper-body h3,
+.feature-card h3,
+.dashboard-card h2 {
+  font-size: 19px;
+}
+.paper-footer,
+.paper-footer .text-button,
+.paper-meta,
+.map-footnote,
+.map-edit span,
+.save button,
+.text-button,
+.detail-facts,
+.map-search label {
+  font-size: 14px;
+}
+.map-detail h3 {
+  font-size: 21px;
+}
+.map-node.primary circle {
+  fill: #488ab0;
+  stroke: var(--link);
+}
+.legend-primary {
+  background: #488ab0;
+}
+.map-node circle {
+  fill: #33aa9d;
+}
+.map-node.selected circle {
+  stroke: #d59458;
+  filter: drop-shadow(0 0 6px #c2773140);
+}
+.map-edit {
+  gap: 10px;
+}
+.map-edit span {
+  flex: 1 1 220px;
+}
+.map-legend {
+  flex-wrap: wrap;
+  max-width: calc(100% - 26px);
+}
+.pick {
+  max-height: 480px;
+}
+.external,
+.tray {
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.external summary,
+.tray a {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 650;
+}
+.external form {
+  margin: 12px 0;
+}
+.tray p,
+.external small {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 5px 0;
+}
+.note-key,
+.my-line {
+  color: var(--copper);
+}
+.my-line {
+  cursor: pointer;
+  outline: none;
+}
+.my-line .relation {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-dasharray: 10 6;
+  fill: none;
+}
+.my-line:is(:focus-visible, :hover) .relation {
+  stroke-width: 5;
+}
+.my-line text {
+  fill: currentColor;
+  font-weight: 700;
+  font-size: 18px;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.map-empty h2 + button {
+  margin-bottom: 14px;
+}
+.map-page dialog p {
+  max-height: 150px;
+  overflow: auto;
+}
+.map-open {
+  max-width: calc(100% - 26px);
+}
+@media (max-width: 720px) {
+  .topnav a {
+    font-size: 14px;
+  }
+  .hero h1 {
+    font-size: clamp(31px, 8vw, 46px);
+  }
+  .my-line text {
+    font-size: 25px;
+  }
+  .map-legend {
+    gap: 6px;
+  }
+  .map-open {
+    bottom: 75px;
+  }
+}
+
+.connecting .map-node,
+.connecting .map-node-label {
+  cursor: crosshair;
+}
+.connecting .map-node:hover circle {
+  stroke: var(--copper);
+}
+.connect-hint {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  color: var(--accent-text);
+  background: var(--accent);
+  padding: 8px 13px;
+  border-radius: 6px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (max-width: 850px) {
+  .connect-hint {
+    top: 59px;
+  }
+  .my-line text {
+    font-size: 28px;
+  }
+}

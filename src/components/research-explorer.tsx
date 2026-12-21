@@ -1,4 +1,5 @@
 "use client";
+import { Collect } from "./paper-tray";
 import { Save } from "./projects";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -346,6 +347,7 @@ export function ResearchExplorer() {
                       </p>
                     )}
                     <div className="paper-footer">
+                      <Collect paper={p} />
                       <span>
                         {p.citedByCount == null
                           ? "Citations unavailable"

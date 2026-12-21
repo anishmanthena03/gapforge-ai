@@ -58,7 +58,7 @@ export default function Home() {
             aria-label="Explore the paper map"
           >
             <svg aria-hidden="true" viewBox="0 0 440 380">
-              <g fill="none" stroke="#8c9ae4" strokeOpacity=".22">
+              <g fill="none" stroke="#a0ccdf" strokeOpacity=".22">
                 {[67, 115, 163].map((r) => (
                   <circle key={r} cx="220" cy="190" r={r} />
                 ))}
@@ -66,7 +66,7 @@ export default function Home() {
               <path
                 d="M40 210L105 123 220 190 164 306 70 283 105 123 178 46 298 79 220 190 351 232 298 79 399 142 351 232 285 323 220 190 70 283M164 306L285 323M40 210L70 283M105 123L298 79"
                 fill="none"
-                stroke="#8899eb"
+                stroke="#89aecc"
                 strokeWidth="1.6"
               />
               {[
@@ -86,15 +86,15 @@ export default function Home() {
                     cx={cx}
                     cy={cy}
                     r={r * 1.6}
-                    fill={["#a599ff", "#4fe0c1", "#ffc67b"][i % 3]}
+                    fill={["#93c4df", "#55bfaf", "#efbc86"][i % 3]}
                     opacity=".14"
                   />
                   <circle
                     cx={cx}
                     cy={cy}
                     r={r}
-                    fill={["#a599ff", "#4fe0c1", "#ffc67b"][i % 3]}
-                    stroke="#19294b"
+                    fill={["#93c4df", "#55bfaf", "#efbc86"][i % 3]}
+                    stroke="#14354a"
                     strokeWidth="3"
                   />
                 </g>
